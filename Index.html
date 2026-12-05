@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secret Santa</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+    :root {
+        --frost: #edf1f5;
+        --surface: #ffffff;
+        --ink: #15242b;
+        --muted: #56676f;
+        --line: #d3dce2;
+        --red: #c8322b;
+        --red-dark: #a32620;
+        --pine: #1d5c4b;
+        --tag: #efd9a3;
+        --tag-edge: #d4b66f;
+        --gold: #daa520;
+        --green-a: #1d7735;
+        --green-b: #0b5a1b;
+        --red-light: #d6485f;
+        --display: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
+        --body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+        margin: 0; color: var(--ink); font: 400 1rem/1.55 var(--body);
+        background-color: #fff;
+        background-image: url('data:image/svg+xml;utf8,<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50,5 L60,40 L95,40 L65,60 L75,95 L50,75 L25,95 L35,60 L5,40 L40,40 Z" fill="rgb(255, 238, 238)"/></svg>');
+        background-size: 200px;
+    }
+
+    /* ---------- festive banner ---------- */
+    .banner {
+        position: relative; overflow: hidden; color: #fff;
+        background: linear-gradient(100deg, var(--green-a), var(--green-b));
+        border-bottom: 5px solid var(--gold); border-radius: 0 0 24px 24px;
+        box-shadow: 0 6px 22px rgba(11, 90, 27, 0.25);
+    }
+    .banner::before { /* snowfall */
+        content: ""; position: absolute; inset: 0; pointer-events: none;
+        background-image: radial-gradient(rgba(255,255,255,0.28) 1.6px, transparent 2.2px), radial-gradient(rgba(255,255,255,0.16) 1.2px, transparent 1.8px);
+        background-size: 46px 46px, 31px 31px; background-position: 0 0, 14px 20px;
+    }
+    .banner-in { position: relative; max-width: 760px; margin: 0 auto; padding: 36px 20px 34px 52px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .banner h1 { color: #fff; }
+    .banner .lede { color: rgba(255, 255, 255, 0.94); }
+    .big-tree { width: 112px; height: auto; flex: none; }
+
+    /* Satin ribbon down the left edge: the one decorative gesture. */
+    .page { position: relative; max-width: 760px; margin: 0 auto; padding: 32px 20px 72px 52px; }
+    .page::before {
+        content: ""; position: absolute; left: 12px; top: 0; bottom: 0; width: 16px;
+        background: linear-gradient(90deg, var(--red-dark) 0 2px, var(--red) 2px calc(100% - 2px), var(--red-dark) calc(100% - 2px));
+    }
+
+    h1, h2 { font-family: var(--display); margin: 0; letter-spacing: -0.02em; line-height: 1.05; }
+    h1 { font-size: clamp(2.6rem, 9vw, 4.4rem); font-weight: 800; letter-spacing: -0.035em; }
+    h2 { font-size: 1.5rem; font-weight: 700; }
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+
+    /* ---------- header + progress ---------- */
+    .lede { margin-top: 14px; font-size: 1.125rem; max-width: 46ch; }
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .steps li { border-top: 4px solid var(--line); padding-top: 8px; }
+    .steps strong { display: block; font-family: var(--display); font-size: 1.05rem; font-weight: 700; }
+    .steps span { display: block; font-size: 0.875rem; color: var(--muted); line-height: 1.35; }
+    .steps li.is-done { border-color: var(--pine); }
+    .steps li.is-current { border-color: var(--red); }
+    .steps li:not(.is-done):not(.is-current) strong { color: var(--muted); }
+
+    /* ---------- panels ---------- */
+    .panel { margin-top: 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 4px 14px rgba(21, 36, 43, 0.07); }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 28px; color: #fff; background: linear-gradient(to right, var(--red), var(--red-light)); }
+    .panel-head h2 { color: #fff; }
+    .panel-body { padding: 28px; }
+    .count { font-family: var(--display); font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.22); padding: 2px 14px; border-radius: 999px; font-size: 1rem; }
+    .ico { margin-right: 8px; }
+
+    /* ---------- form ---------- */
+    .field { margin-top: 18px; }
+    .field:first-of-type { margin-top: 0; }
+    label { display: block; font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
+    .control { position: relative; }
+    input[type=text], input[type=password] {
+        width: 100%; height: 46px; padding: 0 14px; font: inherit; color: var(--ink);
+        background: var(--surface); border: 1.5px solid #aebbc4; border-radius: 6px;
+    }
+    .control input { padding-right: 70px; }
+    input:focus-visible { outline: 3px solid rgba(29, 92, 75, 0.35); outline-offset: 1px; border-color: var(--pine); }
+    .toggle {
+        position: absolute; right: 4px; top: 4px; height: 38px; padding: 0 10px; border: 0; border-radius: 4px;
+        background: transparent; color: var(--pine); font: 600 0.875rem var(--body); cursor: pointer;
+    }
+    .toggle:hover { background: var(--frost); }
+    .hint { margin-top: 6px; font-size: 0.875rem; color: var(--muted); max-width: 60ch; }
+
+    /* ---------- buttons ---------- */
+    .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
+        font: 600 1rem var(--body); border-radius: 6px; border: 1.5px solid transparent; cursor: pointer;
+        transition: background-color 0.15s, border-color 0.15s;
+    }
+    .btn:focus-visible, .toggle:focus-visible, .link:focus-visible, .x:focus-visible { outline: 3px solid rgba(29, 92, 75, 0.45); outline-offset: 2px; }
+    .btn-primary { background: linear-gradient(to right, var(--red), var(--red-light)); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(to right, var(--red-dark), var(--red)); }
+    .btn-success { background: linear-gradient(to right, #0a7e07, #2a9a27); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: linear-gradient(to right, #086c06, #0a7e07); }
+    .btn-secondary { background: var(--surface); color: var(--red-dark); border-color: var(--red); }
+    .btn-secondary:hover:not(:disabled) { background: var(--red); color: #fff; }
+    .btn-small { min-height: 38px; padding: 0 14px; font-size: 0.9375rem; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.is-busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+    .link { background: none; border: 0; padding: 4px 0; color: var(--pine); font: 600 0.9375rem var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- messages ---------- */
+    .msg { margin-top: 14px; padding: 10px 14px; border-radius: 6px; font-size: 0.9375rem; border-left: 4px solid; }
+    .msg:empty { display: none; }
+    .msg.ok { background: #e6f1ed; border-color: var(--pine); }
+    .msg.err { background: #fbe9e7; border-color: var(--red); }
+
+    /* ---------- lists ---------- */
+    .names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); column-gap: 28px; }
+    .names li { padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    .empty { padding: 18px 0 4px; color: var(--muted); }
+    .draw-bar { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .draw-bar p { max-width: 38ch; color: var(--muted); font-size: 0.9375rem; }
+
+    .gifts { list-style: none; margin: 0; padding: 0; }
+    .gift { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .gift:first-child { padding-top: 0; }
+    .gift .santa { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+    .gift .gives { color: var(--muted); font-size: 0.9375rem; white-space: nowrap; }
+    /* Sealed name: a striped bar standing in for hidden text. */
+    .sealed { flex: 0 0 72px; height: 14px; border-radius: 2px; background: repeating-linear-gradient(135deg, #c5d0d7 0 4px, #dbe3e8 4px 8px); }
+    .gift .btn { margin-left: auto; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    .foot { margin-top: 28px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 0.875rem; color: var(--muted); }
+
+    /* ---------- dialogs ---------- */
+    dialog { width: min(440px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--surface); color: var(--ink); box-shadow: 0 24px 60px rgba(21, 36, 43, 0.35); }
+    dialog::backdrop { background: rgba(21, 36, 43, 0.55); }
+    .dlg { padding: 26px 26px 22px; }
+    .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -26px -26px 20px; padding: 16px 20px 16px 26px; color: #fff; background: linear-gradient(to right, var(--red), var(--red-light)); }
+    .dlg h2 { font-size: 1.375rem; color: #fff; }
+    .dlg p.body { margin-top: 0; }
+    .x { width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; font-size: 1.5rem; line-height: 1; color: #fff; cursor: pointer; }
+    .x:hover { background: rgba(255, 255, 255, 0.22); }
+    .dlg-head .x:focus-visible { outline-color: #fff; }
+    .dlg-actions { margin-top: 22px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+    #revealForm .field { margin-top: 16px; }
+
+    /* The gift tag: the memorable moment. */
+    .tag-wrap { position: relative; width: min(280px, 100%); margin: 6px auto 0; padding-top: 34px; transform-origin: 50% 0; animation: swing 1.1s ease-out; }
+    .string { position: absolute; left: 50%; top: 0; width: 3px; height: 62px; margin-left: -1.5px; background: var(--red); z-index: 2; }
+    .string::after { content: ""; position: absolute; left: -4px; bottom: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--red); }
+    .tag {
+        position: relative; padding: 58px 22px 30px; text-align: center; background: var(--tag);
+        clip-path: polygon(24% 0, 76% 0, 100% 16%, 100% 100%, 0 100%, 0 16%);
+    }
+    .tag::before { content: ""; position: absolute; left: 50%; top: 20px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--tag-edge); }
+    .tag small { display: block; color: #5b4a1e; font-size: 0.9375rem; }
+    .tag .who { display: block; margin: 8px 0 14px; font-family: var(--display); font-weight: 800; font-size: 2.2rem; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+    .tag .who.long { font-size: 1.6rem; }
+    .tag .who.xlong { font-size: 1.2rem; }
+    @keyframes swing {
+        0% { transform: rotate(14deg); } 25% { transform: rotate(-9deg); } 48% { transform: rotate(5deg); }
+        68% { transform: rotate(-2.5deg); } 84% { transform: rotate(1deg); } 100% { transform: rotate(0); }
+    }
+
+    @media (max-width: 560px) {
+        .page { padding: 24px 14px 56px 40px; }
+        .page::before { left: 8px; width: 14px; }
+        .banner-in { padding: 26px 14px 24px 40px; }
+        .big-tree { width: 64px; }
+        .panel-head { padding: 14px 20px; }
+        .panel-body { padding: 20px; }
+        .steps span { display: none; }
+        .gift { flex-wrap: wrap; row-gap: 6px; }
+        .gift .santa { flex: 1 0 100%; }
+        .draw-bar .btn { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .tag-wrap { animation: none; }
+        .btn.is-busy::before { animation-duration: 2s; }
+    }
+</style>
+</head>
+<body>
+<header class="banner">
+    <div class="banner-in">
+        <div>
+            <h1>Secret Santa <span id="year"></span></h1>
+            <p class="lede" id="status" role="status">Loading…</p>
+        </div>
+        <svg class="big-tree" viewBox="0 0 100 124" aria-hidden="true" focusable="false">
+            <polygon points="50,0 53,8 62,8 55,13 58,22 50,16 42,22 45,13 38,8 47,8" fill="#f5c542"/>
+            <polygon points="50,16 80,54 20,54" fill="#4cb86a"/>
+            <polygon points="50,36 88,82 12,82" fill="#3aa35a"/>
+            <polygon points="50,60 96,106 4,106" fill="#2d8f4d"/>
+            <rect x="42" y="106" width="16" height="16" rx="2" fill="#8a5a2b"/>
+            <circle cx="42" cy="50" r="3.2" fill="#e94b4b"/><circle cx="58" cy="38" r="3.2" fill="#f5c542"/>
+            <circle cx="64" cy="70" r="3.4" fill="#e94b4b"/><circle cx="34" cy="76" r="3.4" fill="#f5c542"/>
+            <circle cx="52" cy="92" r="3.6" fill="#f5c542"/><circle cx="76" cy="96" r="3.4" fill="#e94b4b"/>
+            <circle cx="24" cy="98" r="3.4" fill="#e94b4b"/>
+        </svg>
+    </div>
+</header>
+
+<main class="page">
+
+    <ol class="steps" aria-label="Progress">
+        <li id="step1"><strong>Join</strong><span>Everyone adds a name and a password</span></li>
+        <li id="step2"><strong>Draw</strong><span>One click shuffles the names</span></li>
+        <li id="step3"><strong>Reveal</strong><span>Open your tag with your password</span></li>
+    </ol>
+
+    <section class="panel" id="joinPanel" aria-labelledby="joinTitle" hidden>
+        <div class="panel-head">
+            <h2 id="joinTitle"><span class="ico" aria-hidden="true">🎅</span>Join the exchange</h2>
+        </div>
+        <form id="registrationForm" class="panel-body" autocomplete="off" novalidate>
+            <div class="field">
+                <label for="regName">Your name</label>
+                <input type="text" id="regName" maxlength="60" autocomplete="off" required>
+            </div>
+            <div class="field">
+                <label for="regPassword">Password</label>
+                <div class="control">
+                    <input type="password" id="regPassword" autocomplete="new-password" required aria-describedby="pwHint">
+                    <button type="button" class="toggle" data-target="regPassword" aria-pressed="false">Show</button>
+                </div>
+                <p class="hint" id="pwHint">At least 10 characters. A few random words works well. It never leaves your browser and can't be reset: if you forget it, nobody can open your tag.</p>
+            </div>
+            <div class="field">
+                <label for="regPassword2">Repeat password</label>
+                <input type="password" id="regPassword2" autocomplete="new-password" required>
+            </div>
+            <div style="margin-top: 22px;">
+                <button type="submit" class="btn btn-primary" id="registerBtn">Join</button>
+            </div>
+            <div class="msg" id="regMsg" role="status"></div>
+        </form>
+    </section>
+
+    <section class="panel" id="peoplePanel" aria-labelledby="peopleTitle" hidden>
+        <div class="panel-head">
+            <h2 id="peopleTitle"><span class="ico" aria-hidden="true">🎄</span>Who's in</h2>
+            <span class="count" id="participantCount">0</span>
+        </div>
+        <div class="panel-body">
+            <p class="empty" id="emptyRegistry">No one has joined yet. Add the first name above.</p>
+            <ul class="names" id="registryList"></ul>
+
+            <div class="draw-bar">
+                <p id="drawHint"></p>
+                <button type="button" class="btn btn-success" id="assignBtn" disabled>Draw names</button>
+            </div>
+            <div class="msg" id="drawMsg" role="status"></div>
+        </div>
+    </section>
+
+    <section class="panel" id="revealPanel" aria-labelledby="revealTitle" hidden>
+        <div class="panel-head">
+            <h2 id="revealTitle"><span class="ico" aria-hidden="true">🎁</span>Find your name</h2>
+            <span class="count" id="assignmentCount">0</span>
+        </div>
+        <div class="panel-body">
+            <p class="muted" style="max-width: 54ch;">Press Reveal next to your own name and enter your password. Only you can open your tag.</p>
+            <ul class="gifts" id="assignmentsList" style="margin-top: 20px;"></ul>
+        </div>
+    </section>
+
+    <div class="msg err" id="loadMsg" role="alert" hidden style="margin-top: 28px;"></div>
+
+    <footer class="foot" id="foot" hidden>
+        <button type="button" class="link" id="downloadDataBtn">Download backup</button>
+        <span>Names and encrypted tags only. No one can read the draw from it.</span>
+        <span style="flex-basis: 100%; margin-top: 6px;"><span aria-hidden="true">🎄</span> Merry Christmas and happy gifting!</span>
+    </footer>
+</main>
+
+<!-- Reveal dialog -->
+<dialog id="revealDialog" aria-labelledby="revealDlgTitle">
+    <div class="dlg">
+        <div class="dlg-head">
+            <h2 id="revealDlgTitle">Reveal your recipient</h2>
+            <button type="button" class="x" id="revealX" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="revealForm" autocomplete="off">
+            <div class="field">
+                <label for="modalPassword">Password for <span id="modalSantaName"></span></label>
+                <div class="control">
+                    <input type="password" id="modalPassword" autocomplete="off">
+                    <button type="button" class="toggle" data-target="modalPassword" aria-pressed="false">Show</button>
+                </div>
+            </div>
+            <div class="msg err" id="revealErr" role="alert"></div>
+            <div class="dlg-actions">
+                <button type="button" class="btn btn-secondary" id="revealCancel">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="confirmRevealBtn">Reveal</button>
+            </div>
+        </form>
+
+        <div id="revealResult" hidden>
+            <div class="tag-wrap">
+                <div class="string"></div>
+                <div class="tag">
+                    <small>You're giving a gift to</small>
+                    <span class="who" id="receiverName"></span>
+                    <small>Keep it secret until the exchange.</small>
+                </div>
+            </div>
+            <div class="dlg-actions"><button type="button" class="btn btn-primary" id="revealDone">Done</button></div>
+        </div>
+    </div>
+</dialog>
+
+<!-- Draw confirmation -->
+<dialog id="drawDialog" aria-labelledby="drawDlgTitle">
+    <div class="dlg">
+        <div class="dlg-head"><h2 id="drawDlgTitle">Draw names now?</h2></div>
+        <p class="body" id="drawDlgText"></p>
+        <div class="dlg-actions">
+            <button type="button" class="btn btn-secondary" id="drawCancel">Keep registering</button>
+            <button type="button" class="btn btn-success" id="drawConfirm">Draw names</button>
+        </div>
+    </div>
+</dialog>
+
+<script>
+    // The browser only derives a keypair from the password and decrypts its own tag.
+    // The draw and the encryption of every assignment happen on the server (Code.gs).
+    const SALT = 'secret-santa-fixed-salt';
+    const SCRYPT_N = 16384, SCRYPT_R = 8, SCRYPT_P = 1;
+    const ZERO_NONCE_LEN = 24; // matches the server's all-zero nonce (fresh ephemeral key per message)
+    const MIN_PASSWORD = 10;
+
+    // libsodium (sumo build: includes scrypt), loaded on demand so a failure can be reported.
+    const sodiumReady = new Promise((resolve, reject) => {
+        window.sodium = { onload: s => resolve(s) };
+        const t = document.createElement('script');
+        t.src = 'https://cdn.jsdelivr.net/gh/jedisct1/libsodium.js@0.7.13/dist/browsers-sumo/sodium.js';
+        t.async = true;
+        t.onerror = () => reject(new Error('Could not load the encryption library. Check your connection and reload the page.'));
+        document.head.appendChild(t);
+    });
+    sodiumReady.catch(() => {});
+
+    let state = { registry: [], assignments: [] };
+    let currentReveal = null;
+
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+    const nextPaint = () => new Promise(r => setTimeout(r, 30));
+
+    // ---------- server calls ----------
+    function server(fn, ...args) {
+        return new Promise((resolve, reject) => {
+            google.script.run
+                .withSuccessHandler(resolve)
+                .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))))
+                [fn](...args);
+        });
+    }
+
+    // ---------- crypto (browser side) ----------
+    // password -> scrypt -> 32-byte X25519 secret key; public key = sk * basepoint
+    async function deriveKeypair(password) {
+        const s = await sodiumReady;
+        const sk = s.crypto_pwhash_scryptsalsa208sha256_ll(
+            s.from_string(password), s.from_string(SALT), SCRYPT_N, SCRYPT_R, SCRYPT_P, 32);
+        return { s, pk: s.crypto_scalarmult_base(sk), sk };
+    }
+    const b64 = (s, bytes) => s.to_base64(bytes, s.base64_variants.ORIGINAL);
+    const unb64 = (s, str) => s.from_base64(str, s.base64_variants.ORIGINAL);
+
+    // ---------- UI helpers ----------
+    const timers = new WeakMap();
+    function setMsg(el, text, kind) {
+        clearTimeout(timers.get(el));
+        el.textContent = text || '';
+        el.className = 'msg' + (kind ? ' ' + kind : '');
+        if (text && kind === 'ok') timers.set(el, setTimeout(() => setMsg(el, ''), 6000));
+    }
+
+    function busy(btn, on, label) {
+        if (on) {
+            btn.dataset.label = btn.textContent;
+            btn.disabled = true;
+            btn.classList.add('is-busy');
+            btn.textContent = label;
+        } else {
+            btn.disabled = false;
+            btn.classList.remove('is-busy');
+            btn.textContent = btn.dataset.label || btn.textContent;
+        }
+    }
+
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+    // ---------- render ----------
+    function render(newState) {
+        state = newState;
+        const { registry, assignments } = state;
+        const n = registry.length;
+        const drawn = assignments.length > 0;
+
+        $('#year').textContent = new Date().getFullYear();
+        $('#loadMsg').hidden = true;
+
+        $('#status').textContent = drawn
+            ? plural(assignments.length, 'person is', 'people are') + ' in the draw. Find your name and reveal who you are giving to.'
+            : n === 0 ? 'Registration is open. Be the first to join.'
+            : plural(n, 'person has', 'people have') + ' joined. Registration is open.';
+
+        const steps = drawn ? ['is-done', 'is-done', 'is-current'] : ['is-current', '', ''];
+        steps.forEach((c, i) => { $('#step' + (i + 1)).className = c; });
+
+        $('#joinPanel').hidden = drawn;
+        $('#peoplePanel').hidden = drawn;
+        $('#revealPanel').hidden = !drawn;
+        $('#foot').hidden = n === 0;
+
+        // who's in
+        $('#participantCount').textContent = n;
+        $('#emptyRegistry').hidden = n > 0;
+        const list = $('#registryList');
+        list.replaceChildren(...registry.map(u => { const li = document.createElement('li'); li.textContent = u.name; return li; }));
+
+        const need = 3 - n;
+        $('#assignBtn').disabled = need > 0;
+        $('#drawHint').textContent = need > 0
+            ? 'Add ' + plural(need, 'more person', 'more people') + ' to unlock the draw.'
+            : 'Draw when everyone has joined. Registration closes at the draw.';
+
+        // reveal list
+        $('#assignmentCount').textContent = assignments.length;
+        $('#assignmentsList').replaceChildren(...assignments.map(entry => {
+            const li = document.createElement('li');
+            li.className = 'gift';
+            const santa = document.createElement('span'); santa.className = 'santa'; santa.textContent = entry.santa;
+            const gives = document.createElement('span'); gives.className = 'gives'; gives.textContent = 'gives to';
+            const sealed = document.createElement('span'); sealed.className = 'sealed'; sealed.setAttribute('role', 'img'); sealed.setAttribute('aria-label', 'hidden name');
+            const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-secondary btn-small'; btn.textContent = 'Reveal';
+            btn.setAttribute('aria-label', 'Reveal recipient for ' + entry.santa);
+            btn.addEventListener('click', () => openReveal(entry));
+            li.append(santa, gives, sealed, btn);
+            return li;
+        }));
+    }
+
+    async function refresh() {
+        try {
+            render(await server('getState'));
+        } catch (e) {
+            $('#status').textContent = 'Could not load the exchange.';
+            const box = $('#loadMsg');
+            box.hidden = false;
+            box.textContent = e.message + ' ';
+            const retry = document.createElement('button');
+            retry.type = 'button'; retry.className = 'link'; retry.textContent = 'Try again';
+            retry.addEventListener('click', () => { box.hidden = true; refresh(); });
+            box.append(retry);
+        }
+    }
+
+    // ---------- join ----------
+    async function registerUser() {
+        const msg = $('#regMsg');
+        const name = $('#regName').value.trim();
+        const pw = $('#regPassword').value;
+        const pw2 = $('#regPassword2').value;
+        if (!name) return setMsg(msg, 'Enter your name.', 'err');
+        if (pw.length < MIN_PASSWORD) return setMsg(msg, 'Use a password of at least ' + MIN_PASSWORD + ' characters. A few random words works well.', 'err');
+        if (pw !== pw2) return setMsg(msg, 'The two passwords don\'t match.', 'err');
+
+        const btn = $('#registerBtn');
+        busy(btn, true, 'Joining…');
+        try {
+            await nextPaint();
+            const { s, pk } = await deriveKeypair(pw);
+            render(await server('register', name, b64(s, pk)));
+            setMsg(msg, name + ' joined. Remember the password: it can\'t be reset.', 'ok');
+            $('#regName').value = ''; $('#regPassword').value = ''; $('#regPassword2').value = '';
+            $('#regName').focus();
+        } catch (e) {
+            setMsg(msg, 'Could not join: ' + e.message, 'err');
+        } finally {
+            busy(btn, false);
+        }
+    }
+
+    // ---------- draw ----------
+    function openDraw() {
+        const n = state.registry.length;
+        $('#drawDlgText').textContent = 'This closes registration for ' + plural(n, 'person', 'people') + ' and can\'t be undone. The server picks the pairs and keeps no readable copy, so nobody can look them up, including you.';
+        $('#drawDialog').showModal();
+    }
+
+    async function generateAssignments() {
+        $('#drawDialog').close();
+        const btn = $('#assignBtn');
+        const msg = $('#drawMsg');
+        busy(btn, true, 'Drawing…');
+        try {
+            // The server does the draw and encryption; the browser never sees the mapping.
+            render(await server('generateAssignments'));
+        } catch (e) {
+            setMsg(msg, 'Could not draw names: ' + e.message, 'err');
+            busy(btn, false);
+            return;
+        }
+        busy(btn, false);
+    }
+
+    // ---------- reveal ----------
+    function openReveal(entry) {
+        currentReveal = entry;
+        $('#modalSantaName').textContent = entry.santa;
+        showRevealStage('form');
+        $('#revealDialog').showModal();
+        $('#modalPassword').focus();
+    }
+
+    function showRevealStage(which) {
+        $('#revealForm').hidden = which !== 'form';
+        $('#revealResult').hidden = which !== 'result';
+        $('#revealDlgTitle').textContent = which === 'form' ? 'Reveal your recipient' : 'Your secret recipient';
+    }
+
+    async function revealRecipient() {
+        const err = $('#revealErr');
+        const password = $('#modalPassword').value;
+        if (!password) return setMsg(err, 'Enter your password.', 'err');
+
+        const btn = $('#confirmRevealBtn');
+        busy(btn, true, 'Opening…');
+        setMsg(err, '');
+        try {
+            await nextPaint();
+            const { s, sk } = await deriveKeypair(password);
+            let receiver;
+            try {
+                // blob = ephemeralPk(32) || box(padded 64-byte block); block = [len][name][zero pad]
+                const blob = unb64(s, currentReveal.encrypted_receiver_b64);
+                const epk = blob.slice(0, s.crypto_box_PUBLICKEYBYTES);
+                const ct = blob.slice(s.crypto_box_PUBLICKEYBYTES);
+                const block = s.crypto_box_open_easy(ct, new Uint8Array(ZERO_NONCE_LEN), epk, sk);
+                receiver = s.to_string(block.slice(1, 1 + block[0]));
+            } catch (_) {
+                throw new Error('That password doesn\'t open this tag. Check it and try again.');
+            }
+            $('#modalPassword').value = '';
+            const who = $('#receiverName');
+            who.textContent = receiver;
+            who.className = 'who' + (receiver.length > 28 ? ' xlong' : receiver.length > 16 ? ' long' : '');
+            showRevealStage('result');
+            $('#revealDone').focus();
+        } catch (e) {
+            setMsg(err, e.message, 'err');
+            $('#modalPassword').select();
+        } finally {
+            busy(btn, false);
+        }
+    }
+
+    function closeReveal() { $('#revealDialog').close(); }
+
+    // ---------- backup ----------
+    function downloadEventData() {
+        const year = new Date().getFullYear();
+        const data = {
+            event: 'Secret Santa',
+            year,
+            generated_at: new Date().toISOString(),
+            participants: state.registry,
+            assignments: state.assignments,
+            stats: { total_participants: state.registry.length, total_assignments: state.assignments.length }
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'secret-santa-' + year + '.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // ---------- wire up ----------
+    document.addEventListener('DOMContentLoaded', () => {
+        $('#year').textContent = new Date().getFullYear();
+        $('#registrationForm').addEventListener('submit', e => { e.preventDefault(); registerUser(); });
+        $('#assignBtn').addEventListener('click', openDraw);
+        $('#drawConfirm').addEventListener('click', generateAssignments);
+        $('#drawCancel').addEventListener('click', () => $('#drawDialog').close());
+        $('#downloadDataBtn').addEventListener('click', downloadEventData);
+
+        $('#revealForm').addEventListener('submit', e => { e.preventDefault(); revealRecipient(); });
+        $('#revealX').addEventListener('click', closeReveal);
+        $('#revealCancel').addEventListener('click', closeReveal);
+        $('#revealDone').addEventListener('click', closeReveal);
+        $('#revealDialog').addEventListener('close', () => {
+            // Wipe everything sensitive whenever the dialog goes away.
+            $('#modalPassword').value = '';
+            $('#modalPassword').type = 'password';
+            $('[data-target=modalPassword]').textContent = 'Show';
+            $('#receiverName').textContent = '';
+            setMsg($('#revealErr'), '');
+            currentReveal = null;
+        });
+        // Click on the backdrop closes dialogs.
+        $$('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+
+        $$('.toggle').forEach(t => t.addEventListener('click', () => {
+            const input = document.getElementById(t.dataset.target);
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            t.textContent = show ? 'Hide' : 'Show';
+            t.setAttribute('aria-pressed', String(show));
+        }));
+
+        refresh();
+    });
+</script>
+</body>
+</html>
